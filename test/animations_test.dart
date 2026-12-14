@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motion_lab/demos/animated_list_demo.dart';
 import 'package:motion_lab/demos/explicit_demo.dart';
+import 'package:motion_lab/demos/hero_demo.dart';
 import 'package:motion_lab/demos/implicit_demo.dart';
 import 'package:motion_lab/demos/staggered_demo.dart';
 import 'package:motion_lab/main.dart';
@@ -65,6 +67,34 @@ void main() {
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
       expect(tester.getSize(box).width, 200);
+    });
+  });
+
+  group('Part 4 · Hero and list', () {
+    testWidgets('list: add Item 4, then delete it', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: AnimatedListDemo()));
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pump(); // first frame: insertItem starts its ticker
+      await tester.pump(const Duration(milliseconds: 150)); // half-way in
+      expect(find.text('Item 4'), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      // Item 4 was inserted at index 0, so its delete button is the first.
+      await tester.tap(find.byIcon(Icons.delete).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Item 4'), findsNothing);
+    });
+
+    testWidgets('hero: tapping the first box opens box-0', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: HeroDemo()));
+
+      await tester.tap(find.text('Red'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('box-0')),
+        findsOneWidget,
+      );
     });
   });
 }

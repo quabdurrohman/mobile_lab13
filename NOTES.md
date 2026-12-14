@@ -71,6 +71,35 @@ screen (Scaffold, AppBar, buttons) is left alone. `setState` in a listener rebui
 `build()` every frame. The physics demo uses `setState` because the drag also changes
 `_dragAlignment`, which is State that the gesture code writes to.
 
+## Part 4 · Hero, Material motion and animated lists
+
+**T14.5: the shopping list with `AnimatedGrid` (two columns). What changed in the code?**
+Very little. The insert/remove calls are the same (`insertItem`, `removeItem` with a builder).
+What changed:
+- the key type: `GlobalKey<AnimatedGridState>` instead of `GlobalKey<AnimatedListState>`;
+- `AnimatedGrid` needs a `gridDelegate`
+  (`SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2)`);
+- the remove animation: `SizeTransition` shrinks the row's height, which looks wrong in a grid
+  cell, so in grid mode I use `ScaleTransition` (plus the same fade);
+- the two states share no public type, so the helper has to choose `_gridKey` or `_listKey`.
+
+**Two Heroes on the same screen with the same tag: what error, and when?**
+Nothing happens while the screen is only shown. The error comes the moment a navigation starts
+(push or pop), when Flutter collects the Heroes of each route:
+`There are multiple heroes that share the same tag within a subtree.` Within each route
+subtree every `Hero` must have a unique tag.
+
+**Why does `removeItem` need a builder when the item is already gone from `_items`?**
+The row must stay on screen while it animates out, but the data is already gone, so the list
+can't build it from `_items[index]` any more. The builder captures the removed value and is
+called on every frame of the exit animation (animation goes 1 → 0). That's how the row still
+shows its own name ("removing…") while it fades and shrinks.
+
+**`FadeThroughTransition` or `SharedAxisTransition`: which says "these screens are next to each other"?**
+`SharedAxisTransition`. Both screens move along one axis, which shows a spatial or step
+relationship. I use it for the three onboarding steps (Back/Next). `FadeThroughTransition` is for
+screens with no spatial relation. I use it for the bottom navigation tabs (Inbox / Starred / Onboarding).
+
 ## Lottie and Rive assets (source and licence)
 
 _To be filled in Part 5._
