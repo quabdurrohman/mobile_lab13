@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motion_lab/demos/implicit_demo.dart';
 import 'package:motion_lab/main.dart';
 
 void main() {
@@ -7,5 +9,36 @@ void main() {
     expect(find.text('Motion Lab'), findsOneWidget);
     expect(find.text('1 · Tween'), findsOneWidget);
     expect(find.text('4 · Implicit'), findsOneWidget);
+  });
+
+  group('Part 2 · implicit', () {
+    testWidgets('box grows from 100 to 220 after a FAB tap', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: ImplicitDemo()));
+      final box = find.byKey(const ValueKey('box'));
+      expect(tester.getSize(box).width, 100);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pump(); // starts the animation
+      await tester.pump(const Duration(milliseconds: 300));
+      final mid = tester.getSize(box).width;
+      expect(mid, greaterThan(100));
+      expect(mid, lessThan(220));
+
+      await tester.pumpAndSettle();
+      expect(tester.getSize(box).width, 220);
+    });
+
+    testWidgets('AnimatedOpacity fades to 1.0 after a FAB tap', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: ImplicitDemo()));
+      final fade = find.descendant(
+        of: find.byType(AnimatedOpacity),
+        matching: find.byType(FadeTransition),
+      );
+      expect(tester.widget<FadeTransition>(fade).opacity.value, 0.2);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FadeTransition>(fade).opacity.value, 1.0);
+    });
   });
 }
