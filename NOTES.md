@@ -42,6 +42,35 @@ first `end` (0). After that `begin` is ignored, and each new `end` animates from
 wobbles back. It is still a tween between two values: the curve only reshapes *time*
 (t → curve(t)), and the tween extrapolates for t > 1.
 
+## Part 3 · Explicit, staggered and physics animations
+
+**Press Repeat, comment out `_controller.dispose()`, go back. What error appears, and which line causes it?**
+The console shows:
+`_ExplicitDemoState#xxxxx(ticker active) was disposed with an active Ticker.`
+It explains that the State made a `Ticker` through `SingleTickerProviderStateMixin`, and that
+Ticker was still running when the State was disposed. The cause is the controller made with
+`vsync: this` that is never disposed: `repeat()` keeps its ticker running forever, and with the
+`_controller.dispose()` line commented out, nothing stops it.
+
+**`damping: 12` → `damping: 30`.**
+With 12 the card shoots past the centre and wobbles a few times before it stops (underdamped).
+With 30 it slides back slowly and stops at the centre without passing it (overdamped).
+Critical damping = 2 × √(stiffness × mass) = 2 × √(180 × 1) ≈ **26.8**. Any damping ≥ 26.8
+gives no overshoot.
+
+**Which parts of the staggered animation run at the same time? Make them strictly sequential.**
+- width `Interval(0.25, 0.6)` and border radius `Interval(0.5, 0.8)` overlap during 0.5–0.6;
+- border radius `Interval(0.5, 0.8)` and colour `Interval(0.75, 1.0)` overlap during 0.75–0.8.
+
+Strictly one after another: opacity `0.0–0.25`, width `0.25–0.5`, radius `0.5–0.75`,
+colour `0.75–1.0`.
+
+**Why `AnimatedBuilder` and not `setState` inside `addListener`?**
+`AnimatedBuilder` rebuilds only its own `builder` subtree on each frame, and the rest of the
+screen (Scaffold, AppBar, buttons) is left alone. `setState` in a listener rebuilds the State's whole
+`build()` every frame. The physics demo uses `setState` because the drag also changes
+`_dragAlignment`, which is State that the gesture code writes to.
+
 ## Lottie and Rive assets (source and licence)
 
 _To be filled in Part 5._
