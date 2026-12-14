@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motion_lab/demos/animated_list_demo.dart';
+import 'package:motion_lab/demos/custom_demo.dart';
 import 'package:motion_lab/demos/explicit_demo.dart';
 import 'package:motion_lab/demos/hero_demo.dart';
 import 'package:motion_lab/demos/implicit_demo.dart';
 import 'package:motion_lab/demos/staggered_demo.dart';
 import 'package:motion_lab/main.dart';
+import 'package:motion_lab/widgets/ring_painter.dart';
+import 'package:motion_lab/widgets/wave_painter.dart';
 
 void main() {
   testWidgets('home list shows the demos', (tester) async {
@@ -93,6 +96,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(of: find.byType(AppBar), matching: find.text('box-0')),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('Part 5 · custom', () {
+    test('RingPainter repaints only when progress changes', () {
+      expect(RingPainter(0.5).shouldRepaint(RingPainter(0.5)), isFalse);
+      expect(RingPainter(0.5).shouldRepaint(RingPainter(0.75)), isTrue);
+    });
+
+    testWidgets('CustomDemo paints a WavePainter for one second', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: CustomDemo()));
+      // The controller repeats forever, so pumpAndSettle would time out.
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is WavePainter,
+        ),
         findsOneWidget,
       );
     });

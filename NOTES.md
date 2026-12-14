@@ -100,6 +100,85 @@ shows its own name ("removing…") while it fades and shrinks.
 relationship. I use it for the three onboarding steps (Back/Next). `FadeThroughTransition` is for
 screens with no spatial relation. I use it for the bottom navigation tabs (Inbox / Starred / Onboarding).
 
+## Part 5 · Custom and designer-made animations
+
+**Remove `super(repaint: progress)` and run. What stops? Why doesn't `shouldRepaint → true` fix it?**
+The wave freezes on its first frame. The controller still ticks, but nothing tells the painter
+to paint again. `shouldRepaint` is only asked when the `CustomPaint` widget is **rebuilt with a
+new painter object**. The ticking controller doesn't rebuild anything (no `setState`), so
+`shouldRepaint` is never called, whatever it returns. `repaint: progress` makes the
+render object listen to the animation and repaint on every tick, without any rebuild.
+
+**Lottie JSON: `fr`, `ip`, `op` and the length.**
+Length in seconds = (`op` − `ip`) / `fr`.
+For `like.json`: `fr` = 60, `ip` = 0, `op` = 238 → (238 − 0) / 60 ≈ **3.97 s**.
+`composition.duration` from the `lottie` package = **3967 ms**, so it matches.
+
+**One thing a Rive state machine can do that a Lottie file cannot.**
+React to inputs while it runs. The state machine has states, transitions and conditions inside
+the file, and the app drives them with inputs (here the `bump` trigger makes the vehicle bump).
+A Lottie file is one fixed timeline: we can only play, reverse, stop or seek it.
+
+**When is a `CustomPainter` a better choice than a Lottie file?**
+- **File size:** a painter is a few lines of code, with no asset to download or bundle.
+- **Theme colours:** it can read `Theme.of(context).colorScheme` at runtime, so it follows
+  light/dark mode and the seed colour. Lottie colours are baked into the JSON.
+- **Drawing from data:** a progress ring, a chart or a wave height comes from live values
+  (`RingPainter(0.75)`). A Lottie file can only replay what the designer drew.
+
+## Checkpoint questions
+
+**1. Trace one frame of the explicit demo, from screen refresh to rotated logo.**
+1. The screen refresh (vsync) reaches the engine, and `SchedulerBinding.handleBeginFrame` runs
+   the frame callbacks.
+2. **`Ticker`**: made by `SingleTickerProviderStateMixin` when the controller is created with
+   `vsync: this` in `lib/demos/explicit_demo.dart` (class from `flutter/scheduler.dart`). It calls
+   the controller with the elapsed time.
+3. **`AnimationController`** (field `_controller`, `explicit_demo.dart`): turns the elapsed time
+   into a linear value 0..1 and notifies its listeners.
+4. **`CurvedAnimation`** (field `_turns`, `explicit_demo.dart`): reads the parent's value and
+   applies `Curves.easeInOut`.
+5. **`RotationTransition`** (created in `build()` of `explicit_demo.dart`): an `AnimatedWidget`
+   listening to `_turns`. It rebuilds only itself, setting a new rotation matrix on its `Transform`.
+6. **Render object `RenderTransform`** (created by that `Transform` inside the Flutter framework,
+   `widgets/transitions.dart`): gets the new matrix, is marked for paint, and in the same frame's
+   paint phase draws the `FlutterLogo` rotated. The layer tree is sent to the engine and rasterised.
+
+**2. Implicit or explicit: one demo each, and when to switch.**
+- *Implicit*: `ImplicitDemo`. A tap only changes a target (size, colour, opacity), and the widget
+  animates there by itself. Little code, no controller, nothing to dispose.
+- *Explicit*: `ExplicitDemo` / `StaggeredDemo`. I need forward, reverse, repeat, stop and scrub,
+  a status listener, or several animations on one timeline.
+- Switch to explicit when you need to control playback (repeat, pause, scrub), react to status,
+  stagger or chain, or run physics. Switch back to implicit when all you need is "go to this new
+  value".
+
+**3. What does a `Tween` decide, and what does a `Curve` decide?**
+The `Tween` decides **which values** (the range: from 100 to 200). The `Curve` decides **how fast
+over time** (it maps time 0..1 to progress 0..1). For `Tween<double>(begin: 100, end: 200)` at
+half the duration:
+- `Curves.linear` → **150**
+- `Curves.easeIn` → **≈ 131.6**, so **smaller**: easeIn starts slowly and is less than halfway at half time.
+
+**4. What does a `Hero` need to find its partner, and what does `AnimatedList` need?**
+- A `Hero` needs **the same `tag` on the old route and the new route**, and only one Hero per
+  tag on each route. If the tag is missing or different there is no flight, and the widget just
+  appears with the page transition. With a duplicate tag on one route, navigation throws.
+- `AnimatedList` needs **an `insertItem`/`removeItem` call for every change to the data, at the
+  same index**. If one is missing or the index is wrong, the list's count no longer matches the
+  data: it shows the wrong item, an item appears without animation, or it throws a `RangeError`.
+
+**5. Why must every `AnimationController` be disposed, and why is `vsync` required?**
+- **dispose**: the controller owns a `Ticker`. If it's not disposed, the ticker keeps running
+  after the State is gone. That's the bug *"disposed with an active Ticker"*, plus wasted CPU,
+  battery and memory.
+- **vsync**: it supplies the `Ticker`, which ties the animation to the screen refresh (one value
+  per frame) and **mutes it while the screen is not visible** (`TickerMode`). Without it,
+  animations on hidden routes would keep running and burning battery.
+
 ## Lottie and Rive assets (source and licence)
 
-_To be filled in Part 5._
+| File | Source | Licence |
+|---|---|---|
+| `assets/rive/vehicles.riv` | https://cdn.rive.app/animations/vehicles.riv. Rive's official sample file, used in the `rive-flutter` runtime examples. Artboard with state machine `bumpy` and trigger input `bump`. | Rive sample for the `rive-flutter` examples (repository under the MIT licence) |
+| `assets/lottie/like.json` | "Heart Click Button Action Animation" by MJ (Gouse) Mohiddin on LottieFiles: https://lottiefiles.com/free-animation/heart-click-button-action-animation-OoDQSZYk1m. Downloaded as `.lottie` from the page; `like.json` is the animation JSON taken out of it, unchanged. | Free to use under the Lottie Simple License (as stated on the LottieFiles page) |
